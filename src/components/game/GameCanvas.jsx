@@ -1,13 +1,18 @@
 // ─────────────────────────────────────────────
 // 3D GAME CANVAS & RAPIER PHYSICS INTEGRATION
-// Wraps the scene in Rapier Physics, dynamic FPS quality auto-scaler,
-// dynamic shadow maps, and directional sun/ambient lighting
+// Soft shadows (PCFSoftShadowMap), selective UnrealBloom post-processing (High preset),
+// dynamic FPS auto-scaler, and Rapier physics world.
 // ─────────────────────────────────────────────
 
-import React, { Suspense, useRef } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import React, { Suspense, useRef, useMemo, useEffect } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Sky } from '@react-three/drei';
 import { Physics } from '@react-three/rapier';
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { WorldEnvironment } from './WorldEnvironment';
 import { Player } from './Player';
 import { useGameStore } from '../../store/gameStore';
@@ -30,6 +35,42 @@ function FPSMonitor() {
       lastTime.current = now;
     }
   });
+
+  return null;
+}
+
+// Lightweight Bloom post-processing pass (only mounted on High quality preset)
+function BloomEffect() {
+  const { gl, scene, camera, size } = useThree();
+
+  const composer = useMemo(() => {
+    const comp = new EffectComposer(gl);
+    const renderPass = new RenderPass(scene, camera);
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(size.width, size.height),
+      0.28, // Subtle bloom strength for lanterns, relics, and sun glints
+      0.55, // Radius
+      0.88  // High luminance threshold so regular grass/buildings stay crisp
+    );
+    const outputPass = new OutputPass();
+
+    comp.addPass(renderPass);
+    comp.addPass(bloomPass);
+    comp.addPass(outputPass);
+    return comp;
+  }, [gl, scene, camera, size.width, size.height]);
+
+  useEffect(() => {
+    composer.setPixelRatio(gl.getPixelRatio());
+    composer.setSize(size.width, size.height);
+    return () => {
+      composer.dispose();
+    };
+  }, [composer, gl, size.width, size.height]);
+
+  useFrame(() => {
+    composer.render();
+  }, 1);
 
   return null;
 }
@@ -58,6 +99,7 @@ function WorldLighting() {
         shadow-camera-top={120}
         shadow-camera-bottom={-120}
         shadow-bias={-0.0004}
+        shadow-radius={3}
       />
 
       {/* Sky Blue & Grass Green Hemisphere Bounce */}
@@ -86,10 +128,16 @@ export function GameCanvas() {
   return (
     <div className="absolute inset-0 w-full h-full bg-[#96BFD6] overflow-hidden select-none cursor-grab active:cursor-grabbing">
       <Canvas
-        shadows={isHigh}
+        shadows={isHigh ? 'soft' : false}
         dpr={isHigh ? [1, 2] : [1, 1]}
         camera={{ position: [0, 8, 12], fov: 50, near: 0.1, far: 380 }}
-        gl={{ antialias: isHigh, alpha: false, powerPreference: 'high-performance' }}
+        gl={{
+          antialias: isHigh,
+          alpha: false,
+          powerPreference: 'high-performance',
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.0,
+        }}
       >
         <Suspense fallback={null}>
           <FPSMonitor />
@@ -98,6 +146,7 @@ export function GameCanvas() {
             <WorldEnvironment />
             <Player />
           </Physics>
+          {isHigh && <BloomEffect />}
         </Suspense>
       </Canvas>
     </div>

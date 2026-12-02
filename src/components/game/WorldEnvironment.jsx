@@ -1,10 +1,12 @@
 // ─────────────────────────────────────────────
-// WORLD ENVIRONMENT & PROCEDURAL TERRAIN (EXPANDED 5X MAP)
-// Natural low-poly / Minecraft Earth styling, 6 diverse biome zones,
-// instanced nature props, enterable houses, and data-driven structures
+// WORLD ENVIRONMENT & DATA-DRIVEN REALM ARCHITECTURE
+// Merged static terrain + road network using palette texture (1 draw call),
+// auto-registered areas/respawns/triggers/colliders via naming convention,
+// single-triangle instanced wind grass, 3 camera-facing SDF tree variants,
+// instanced rocks/lanterns/fences/crates, and shoreline-rippled water.
 // ─────────────────────────────────────────────
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useEffect } from 'react';
 import * as THREE from 'three';
 import { RigidBody, CylinderCollider, CuboidCollider } from '@react-three/rapier';
 import {
@@ -17,184 +19,188 @@ import {
   VillageWell,
   MarketStall,
   Campfire,
-  LakePier
+  LakePier,
 } from './Buildings';
-import { LowPolyTree, LowPolyRoundTree, LowPolyRock, FloatingBadgeItem, WorldBeacon } from './WorldAssets';
+import { FloatingBadgeItem, WorldBeacon } from './WorldAssets';
+import { InstancedGrass } from './InstancedGrass';
+import { InstancedNature } from './InstancedNature';
+import { StylizedWater } from './StylizedWater';
+import { WorldAutoRegistry } from './WorldAutoRegistry';
 import { NPC } from './NPC';
 import { WORLD_LOCATIONS } from '../../data/gameData';
 import { WORLD_BOUNDS, WORLD_NPCS, STATIC_COLLIDERS, generateVegetationAndRocks } from '../../data/worldConfig';
+import { RESPAWN_REGISTRY, PORTFOLIO_AREAS } from '../../data/worldRegistry';
+import { getWorldPaletteTexture, buildMergedPaletteGeometry } from '../../utils/geometryMerger';
 import { useGameStore } from '../../store/gameStore';
 
 export function WorldEnvironment() {
   const collectibles = useGameStore((state) => state.collectibles);
   const collectItem = useGameStore((state) => state.collectItem);
 
-  // Generate 220 procedurally positioned trees & rocks with reproducible seed
-  const { trees, rocks, dynamicColliders } = useMemo(() => {
+  // Dynamic colliders for 220 procedurally placed trees & rocks
+  const { dynamicColliders } = useMemo(() => {
     return generateVegetationAndRocks(220, 108);
   }, []);
 
+  // Merge all static island terrain discs & cobblestone road planes into 1 geometry using palette UVs
+  const { mergedTerrainGeo, paletteMaterial } = useMemo(() => {
+    const map = getWorldPaletteTexture();
+    const mat = new THREE.MeshStandardMaterial({
+      map,
+      roughness: 0.9,
+      flatShading: true,
+    });
+
+    const meadowCyl = new THREE.CylinderGeometry(WORLD_BOUNDS.radius, WORLD_BOUNDS.radius + 6, 1.4, 48);
+    const soilCyl = new THREE.CylinderGeometry(WORLD_BOUNDS.radius + 6, WORLD_BOUNDS.radius + 12, 1.2, 48);
+    const sandCyl = new THREE.CylinderGeometry(WORLD_BOUNDS.radius + 12, WORLD_BOUNDS.radius + 18, 1.0, 48);
+    const plazaDisc = new THREE.CylinderGeometry(14, 14, 0.04, 24);
+    const ringDisc = new THREE.RingGeometry(6, 7.5, 24);
+    const roadPlane = new THREE.PlaneGeometry(1, 1);
+
+    const geo = buildMergedPaletteGeometry([
+      // Terrain layers (meadow, dirt sub-layer, sandy beach)
+      { geometry: meadowCyl, position: [0, -0.2, 0], swatch: 0 },
+      { geometry: soilCyl, position: [0, -0.7, 0], swatch: 1 },
+      { geometry: sandCyl, position: [0, -1.2, 0], swatch: 2 },
+      // Central village plaza & trim ring
+      { geometry: plazaDisc, position: [0, 0.01, 0], swatch: 3 },
+      { geometry: ringDisc, position: [0, 0.035, 0], rotation: [-Math.PI / 2, 0, 0], swatch: 4 },
+      // Radial road network
+      { geometry: roadPlane, position: [-18, 0.025, -11], rotation: [-Math.PI / 2, 0, 0.56], scale: [4.2, 42, 1], swatch: 2 },
+      { geometry: roadPlane, position: [-28, 0.025, 12], rotation: [-Math.PI / 2, 0, -0.42], scale: [4.2, 62, 1], swatch: 2 },
+      { geometry: roadPlane, position: [28, 0.025, -26], rotation: [-Math.PI / 2, 0, -0.76], scale: [4.4, 75, 1], swatch: 2 },
+      { geometry: roadPlane, position: [32, 0.025, 24], rotation: [-Math.PI / 2, 0, 0.64], scale: [4.4, 80, 1], swatch: 2 },
+      { geometry: roadPlane, position: [0, 0.025, -42], rotation: [-Math.PI / 2, 0, 0], scale: [4.6, 85, 1], swatch: 2 },
+    ]);
+
+    meadowCyl.dispose();
+    soilCyl.dispose();
+    sandCyl.dispose();
+    plazaDisc.dispose();
+    ringDisc.dispose();
+    roadPlane.dispose();
+
+    return { mergedTerrainGeo: geo, paletteMaterial: mat };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      mergedTerrainGeo.dispose();
+      paletteMaterial.dispose();
+    };
+  }, [mergedTerrainGeo, paletteMaterial]);
+
   return (
-    <group>
-      {/* ── 1. MAIN EXPANDED ISLAND TERRAIN (Natural Gradients & Steppes) ── */}
-      {/* Upper lush meadow layer */}
-      <mesh position={[0, -0.2, 0]} receiveShadow>
-        <cylinderGeometry args={[WORLD_BOUNDS.radius, WORLD_BOUNDS.radius + 6, 1.4, 48]} />
-        <meshStandardMaterial color="#5E8C4A" roughness={0.9} flatShading />
-      </mesh>
+    <WorldAutoRegistry>
+      <group>
+        {/* ── 1. MERGED STATIC TERRAIN & ROAD NETWORK (1 DRAW CALL, PALETTE TEXTURED) ── */}
+        <mesh geometry={mergedTerrainGeo} material={paletteMaterial} receiveShadow />
 
-      {/* Dirt and stone sub-layer */}
-      <mesh position={[0, -0.7, 0]} receiveShadow>
-        <cylinderGeometry args={[WORLD_BOUNDS.radius + 6, WORLD_BOUNDS.radius + 12, 1.2, 48]} />
-        <meshStandardMaterial color="#6E563B" roughness={0.92} flatShading />
-      </mesh>
+        {/* ── 2. STYLIZED WATER WITH SHORELINE RIPPLES & FOAM ── */}
+        <StylizedWater />
 
-      {/* Sandy beach border */}
-      <mesh position={[0, -1.2, 0]} receiveShadow>
-        <cylinderGeometry args={[WORLD_BOUNDS.radius + 12, WORLD_BOUNDS.radius + 18, 1.0, 48]} />
-        <meshStandardMaterial color="#C2B280" roughness={0.95} flatShading />
-      </mesh>
+        {/* ── 3. STYLIZED INSTANCED WIND GRASS (SINGLE-TRIANGLE BLADES) ── */}
+        <InstancedGrass count={7500} radius={48} />
 
-      {/* ── 2. VAST SURROUNDING OCEAN WATER ── */}
-      <mesh position={[0, -1.35, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <circleGeometry args={[WORLD_BOUNDS.waterRadius, 48]} />
-        <meshStandardMaterial color="#2B7A78" roughness={0.08} metalness={0.25} transparent opacity={0.88} />
-      </mesh>
+        {/* ── 4. INSTANCED NATURE: 3 CAMERA-FACING TREE VARIANTS, ROCKS, LANTERNS, FENCES, CRATES ── */}
+        <InstancedNature />
 
-      {/* ── 3. AZURE LAKE IN WEST BIOME ── */}
-      <mesh position={[-50, -0.1, 40]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <circleGeometry args={[22, 28]} />
-        <meshStandardMaterial color="#3AAFA9" roughness={0.1} metalness={0.2} transparent opacity={0.85} />
-      </mesh>
-      {/* Sandy Lake Shore */}
-      <mesh position={[-50, -0.16, 40]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <ringGeometry args={[22, 26, 28]} />
-        <meshStandardMaterial color="#D9C5A1" roughness={0.9} />
-      </mesh>
+        {/* ── 5. DATA-DRIVEN RESPAWN ANCHORS & AREA MARKERS ("respawn_*", "area_*") ── */}
+        {RESPAWN_REGISTRY.map((r) => (
+          <group key={r.id} name={r.id} position={r.pos} userData={{ label: r.name }} />
+        ))}
+        {PORTFOLIO_AREAS.map((area) => (
+          <group
+            key={area.id}
+            name={area.id}
+            position={area.center}
+            userData={{ label: area.name, radius: area.radius }}
+          />
+        ))}
 
-      {/* ── 4. COBBLESTONE ROAD NETWORK ── */}
-      {/* Central Village Circle */}
-      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <circleGeometry args={[14, 24]} />
-        <meshStandardMaterial color="#8C887B" roughness={0.85} />
-      </mesh>
-      {/* Inner Decorative Stone Ring */}
-      <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[6, 7.5, 24]} />
-        <meshStandardMaterial color="#A8A29E" roughness={0.8} />
-      </mesh>
+        {/* ── 6. MAJOR STRUCTURES ── */}
+        <DeveloperHouse position={[-35, 0, -22]} />
+        <TownHall position={[0, 0, 16]} />
+        <SkillGrounds position={[-55, 0, 24]} />
+        <ProjectCastle position={[55, 0, -52]} />
+        <CommunicationTower position={[0, 0, -85]} />
+        <Windmill position={[68, 0, 42]} />
+        <VillageWell position={[0, 0, -6]} />
+        <MarketStall position={[-10, 0, -7]} rotation={Math.PI / 4} stripeColor="#F97316" />
+        <MarketStall position={[10, 0, -7]} rotation={-Math.PI / 4} stripeColor="#0284C7" />
+        <Campfire position={[-45, 0, -50]} />
+        <LakePier position={[-50, 0, 40]} rotation={0.2} />
 
-      {/* West Road: Village to Developer House */}
-      <mesh position={[-18, 0.02, -11]} rotation={[-Math.PI / 2, 0, 0.56]}>
-        <planeGeometry args={[4.2, 42]} />
-        <meshStandardMaterial color="#C2B280" roughness={0.9} />
-      </mesh>
-
-      {/* Southwest Road: Village to Skill Grounds */}
-      <mesh position={[-28, 0.02, 12]} rotation={[-Math.PI / 2, 0, -0.42]}>
-        <planeGeometry args={[4.2, 62]} />
-        <meshStandardMaterial color="#C2B280" roughness={0.9} />
-      </mesh>
-
-      {/* East Road: Village to Project Castle */}
-      <mesh position={[28, 0.02, -26]} rotation={[-Math.PI / 2, 0, -0.76]}>
-        <planeGeometry args={[4.4, 75]} />
-        <meshStandardMaterial color="#C2B280" roughness={0.9} />
-      </mesh>
-
-      {/* Southeast Road: Village to Farmlands & Highlands */}
-      <mesh position={[32, 0.02, 24]} rotation={[-Math.PI / 2, 0, 0.64]}>
-        <planeGeometry args={[4.4, 80]} />
-        <meshStandardMaterial color="#C2B280" roughness={0.9} />
-      </mesh>
-
-      {/* North Highway: Village to Signal Spire */}
-      <mesh position={[0, 0.02, -42]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[4.6, 85]} />
-        <meshStandardMaterial color="#C2B280" roughness={0.9} />
-      </mesh>
-
-      {/* ── 5. MAJOR STRUCTURES ── */}
-      <DeveloperHouse position={[-35, 0, -22]} />
-      <TownHall position={[0, 0, 16]} />
-      <SkillGrounds position={[-55, 0, 24]} />
-      <ProjectCastle position={[55, 0, -52]} />
-      <CommunicationTower position={[0, 0, -85]} />
-      <Windmill position={[68, 0, 42]} />
-      {/* Stone Well in village */}
-      <VillageWell position={[0, 0, -6]} />
-      <MarketStall position={[-10, 0, -7]} rotation={Math.PI / 4} stripeColor="#F97316" />
-      <MarketStall position={[10, 0, -7]} rotation={-Math.PI / 4} stripeColor="#0284C7" />
-      <Campfire position={[-45, 0, -50]} />
-      <LakePier position={[-50, 0, 40]} rotation={0.2} />
-
-      {/* ── 6. ALL INTERACTIVE NPCS ACROSS REALM ── */}
-      {WORLD_NPCS.map((npc) => (
-        <NPC
-          key={npc.id}
-          position={npc.position}
-          name={npc.name}
-          title={npc.title}
-          roleColor={npc.roleColor}
+        {/* Example named scene triggers & fixed colliders auto-discovered by WorldAutoRegistry */}
+        <group
+          name="trigger_lake_lab"
+          position={[-50, 0, 40]}
+          userData={{
+            locationId: 'skills',
+            label: 'Azure Lake Pier',
+            actionText: 'Inspect Coastal Lab Pier',
+            radius: 4.5,
+            type: 'location',
+          }}
         />
-      ))}
+        <mesh name="phys_fixed_village_sign" position={[7.5, 1.1, 3.2]} castShadow receiveShadow>
+          <boxGeometry args={[0.9, 2.2, 0.35]} />
+          <meshStandardMaterial color="#78350F" roughness={0.85} flatShading />
+        </mesh>
 
-      {/* ── 7. LOCATION BEACONS (Rendered cleanly only on target quest destinations) ── */}
-      {WORLD_LOCATIONS.filter((loc) => loc.showBeacon).map((loc) => (
-        <WorldBeacon
-          key={`beacon-${loc.id}`}
-          position={loc.coordinates}
-          color={loc.color}
-          label={loc.name}
-          category={loc.category}
-        />
-      ))}
+        {/* ── 7. ALL INTERACTIVE NPCS ACROSS REALM ── */}
+        {WORLD_NPCS.map((npc) => (
+          <NPC
+            key={npc.id}
+            position={npc.position}
+            name={npc.name}
+            title={npc.title}
+            roleColor={npc.roleColor}
+          />
+        ))}
 
-      {/* ── 8. COLLECTIBLE TECH RELICS ── */}
-      {collectibles.map((item) => (
-        <FloatingBadgeItem
-          key={item.id}
-          item={item}
-          onCollect={() => collectItem(item.id)}
-        />
-      ))}
+        {/* ── 8. LOCATION BEACONS (Quest destinations) ── */}
+        {WORLD_LOCATIONS.filter((loc) => loc.showBeacon).map((loc) => (
+          <WorldBeacon
+            key={`beacon-${loc.id}`}
+            position={loc.coordinates}
+            color={loc.color}
+            label={loc.name}
+            category={loc.category}
+          />
+        ))}
 
-      {/* ── 9. PROCEDURAL TREES & ROCKS (220+ INSTANCES) ── */}
-      {trees.map((t, idx) =>
-        t.type === 'pine' ? (
-          <LowPolyTree key={`tree-${idx}`} position={t.pos} scale={t.scale} rotation={t.rot} />
-        ) : (
-          <LowPolyRoundTree key={`tree-${idx}`} position={t.pos} scale={t.scale} />
-        )
-      )}
+        {/* ── 9. COLLECTIBLE TECH RELICS ── */}
+        {collectibles.map((item) => (
+          <FloatingBadgeItem
+            key={item.id}
+            item={item}
+            onCollect={() => collectItem(item.id)}
+          />
+        ))}
 
-      {rocks.map((r, idx) => (
-        <LowPolyRock key={`rock-${idx}`} position={r.pos} scale={r.scale} rotation={r.rot} />
-      ))}
+        {/* ── 10. RAPIER PHYSICS GROUND & SCENERY COLLIDERS ── */}
+        <RigidBody type="fixed" colliders={false} position={[0, -0.5, 0]}>
+          <CuboidCollider args={[WORLD_BOUNDS.radius + 10, 0.5, WORLD_BOUNDS.radius + 10]} />
+        </RigidBody>
 
-      {/* ── 10. RAPIER PHYSICS GROUND & SCENERY COLLIDERS ── */}
-      {/* Ground plane collider */}
-      <RigidBody type="fixed" colliders={false} position={[0, -0.5, 0]}>
-        <CuboidCollider args={[WORLD_BOUNDS.radius + 10, 0.5, WORLD_BOUNDS.radius + 10]} />
-      </RigidBody>
+        {STATIC_COLLIDERS.map((col, idx) => (
+          <RigidBody key={`sc-col-${idx}`} type="fixed" colliders={false} position={[col.x, 1.8, col.z]}>
+            {col.type === 'circle' ? (
+              <CylinderCollider args={[2.5, col.r]} />
+            ) : (
+              <CuboidCollider args={[col.hw, 2.5, col.hd]} />
+            )}
+          </RigidBody>
+        ))}
 
-      {/* Static structures and wall colliders */}
-      {STATIC_COLLIDERS.map((col, idx) => (
-        <RigidBody key={`sc-col-${idx}`} type="fixed" colliders={false} position={[col.x, 1.8, col.z]}>
-          {col.type === 'circle' ? (
+        {dynamicColliders.map((col, idx) => (
+          <RigidBody key={`dyn-col-${idx}`} type="fixed" colliders={false} position={[col.x, 1.8, col.z]}>
             <CylinderCollider args={[2.5, col.r]} />
-          ) : (
-            <CuboidCollider args={[col.hw, 2.5, col.hd]} />
-          )}
-        </RigidBody>
-      ))}
-
-      {/* Trees & rocks colliders */}
-      {dynamicColliders.map((col, idx) => (
-        <RigidBody key={`dyn-col-${idx}`} type="fixed" colliders={false} position={[col.x, 1.8, col.z]}>
-          <CylinderCollider args={[2.5, col.r]} />
-        </RigidBody>
-      ))}
-    </group>
+          </RigidBody>
+        ))}
+      </group>
+    </WorldAutoRegistry>
   );
 }

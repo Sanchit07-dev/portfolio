@@ -9,6 +9,7 @@ import { soundManager } from '../utils/soundManager';
 import { ACHIEVEMENTS, ZONE_IDS } from '../data/achievements';
 import { CAR_COLORS, HORNS, SECRETS, TRAILS, VEHICLE, prefersLightweightDevice } from '../config/toyWorld';
 import { RESPAWN_POINTS } from '../data/worldConfig';
+import { runtimeWorldRegistry } from '../physics/runtimeRefs';
 
 const STORAGE_KEY = 'dev_quest_save_state_v1';
 const TOY_KEY = 'toy_world_save_v1';
@@ -67,7 +68,7 @@ export const useGameStore = create((set, get) => ({
   isPaused: false,
   activeModal: null, // null | 'house' | 'skills' | 'castle' | 'mountain' | 'tower' | 'project-detail' | 'inventory' | 'quests' | 'map'
   activeProject: null,
-  
+
   // Audio state
   isMuted: false,
   ambientStarted: false,
@@ -135,7 +136,7 @@ export const useGameStore = create((set, get) => ({
       set({ gameState: 'menu', gameMode: 'intro' });
     }
   },
-  
+
   startAdventure: () => {
     set({
       gameState: 'playing',
@@ -204,12 +205,13 @@ export const useGameStore = create((set, get) => ({
   // Respawn & Stuck handling
   respawnPlayer: (targetPoint = null) => {
     const { playerPos } = get();
+    const pool = runtimeWorldRegistry.respawns.length > 0 ? runtimeWorldRegistry.respawns : RESPAWN_POINTS;
     let chosen = targetPoint;
     if (!chosen) {
       // Find nearest respawn point
       let minDist = Infinity;
-      chosen = RESPAWN_POINTS[0];
-      for (const p of RESPAWN_POINTS) {
+      chosen = pool[0];
+      for (const p of pool) {
         const d = Math.hypot(playerPos[0] - p.pos[0], playerPos[2] - p.pos[2]);
         if (d < minDist) {
           minDist = d;
@@ -264,7 +266,7 @@ export const useGameStore = create((set, get) => ({
       set({ toasts: get().toasts.filter((t) => t.id !== id) });
     }, 3200);
   },
-  
+
   setCurrentLocation: (loc) => {
     if (get().currentLocation?.id !== loc.id) {
       set({ currentLocation: loc });
@@ -475,7 +477,7 @@ export const useGameStore = create((set, get) => ({
       const ms = now - run.startedAt;
       const best = get().circuitBestMs == null ? ms : Math.min(get().circuitBestMs, ms);
       set({ circuitRun: null, circuitBestMs: best });
-      get().toast(`Lap ${ (ms / 1000).toFixed(2) }s`);
+      get().toast(`Lap ${(ms / 1000).toFixed(2)}s`);
       get().saveToy();
     } else {
       set({ circuitRun: { ...run, nextIndex: index + 1 } });
@@ -530,7 +532,7 @@ export const useGameStore = create((set, get) => ({
   checkQuestProgress: (locationId) => {
     const { quests, completedQuests, totalXP } = get();
     const currentQuest = quests.find((q) => q.targetLocation === locationId && !q.completed);
-    
+
     if (currentQuest) {
       soundManager.playQuestComplete();
       const updatedQuests = quests.map((q) =>
@@ -578,7 +580,7 @@ export const useGameStore = create((set, get) => ({
   resetProgress: () => {
     try {
       localStorage.removeItem(STORAGE_KEY);
-    } catch {}
+    } catch { }
     set({
       quests: QUESTS,
       completedQuests: [],
