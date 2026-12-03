@@ -62,6 +62,7 @@ World elements are declared in `src/data/worldRegistry.js` & `src/data/worldConf
 - **Stylized Water (`StylizedWater.jsx`)**: World-space shoreline foam rings hugging both Azure Lake and the island coast, plus sun specular glints.
 - **Soft Shadows & Selective Bloom (`GameCanvas.jsx`)**: `PCFSoftShadowMap` shadows and Three.js `EffectComposer` + `UnrealBloomPass` on the High quality preset (cleanly disabled on Low preset).
 - **Rapier Physics (`@react-three/rapier`)**: Capsule rigid-body character controller with Continuous Collision Detection (`ccd={true}`), zero per-frame allocations, and geometric camera collision avoidance.
+- **Living World Engine (`LivingWorldController.jsx`, `WeatherEffects.jsx`)**: Deterministic UTC-synchronized day/night cycle (sun/moon orbit, starry night sky, dawn/dusk/overcast gradients, dynamic fog), seasonal shifts (autumn foliage & falling leaves, winter snow accumulation & frozen water), rain with lake splash rings, occasional lightning storms, and a dev-only `lil-gui` override panel.
 
 ---
 

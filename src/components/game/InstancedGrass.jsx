@@ -10,7 +10,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGameStore } from '../../store/gameStore';
 import { createRNG, WORLD_BOUNDS } from '../../data/worldConfig';
-import { sharedPlayerPos } from '../../physics/runtimeRefs';
+import { sharedPlayerPos, livingWorldState } from '../../physics/runtimeRefs';
 
 // Vertex shader with toroidal wrapping, quadratic wind sway, and terrain mask
 const grassVertexShader = `
@@ -66,8 +66,13 @@ const grassVertexShader = `
   }
 `;
 
-// Fragment shader blending rich shaded root to warm sunlit lime tip
+// Fragment shader blending rich shaded root to warm sunlit lime tip,
+// with seasonal autumn/snow tinting and day/night lighting.
 const grassFragmentShader = `
+  uniform float uAutumnFactor;
+  uniform float uSnowAccum;
+  uniform float uDayFactor;
+
   varying float vHeight;
   varying float vVisible;
 
@@ -76,10 +81,24 @@ const grassFragmentShader = `
 
     vec3 rootColor = vec3(0.21, 0.42, 0.18); // Shaded emerald meadow root
     vec3 tipColor = vec3(0.56, 0.82, 0.32);  // Sunlit vibrant grass tip
+
+    // Autumn warm ochre/amber shift
+    vec3 autumnRoot = vec3(0.36, 0.24, 0.10);
+    vec3 autumnTip = vec3(0.84, 0.52, 0.16);
+    rootColor = mix(rootColor, autumnRoot, uAutumnFactor);
+    tipColor = mix(tipColor, autumnTip, uAutumnFactor);
+
     vec3 col = mix(rootColor, tipColor, vHeight);
 
     // Warm golden-hour tip sparkle
     col += vec3(0.08, 0.09, 0.03) * smoothstep(0.65, 1.0, vHeight);
+
+    // Snow frost accumulation on grass tips
+    vec3 snowCol = vec3(0.86, 0.92, 0.98);
+    col = mix(col, snowCol, uSnowAccum * (0.35 + 0.65 * vHeight));
+
+    // Day/night ambient dimming
+    col *= (0.32 + 0.68 * uDayFactor);
 
     gl_FragColor = vec4(col, 1.0);
   }
@@ -120,6 +139,9 @@ export function InstancedGrass({ count = 7500, radius = 48 }) {
         uRadius: { value: radius },
         uWindStrength: { value: 1.0 },
         uIslandRadius: { value: WORLD_BOUNDS.radius },
+        uAutumnFactor: { value: 0.0 },
+        uSnowAccum: { value: 0.0 },
+        uDayFactor: { value: 1.0 },
       },
       side: THREE.DoubleSide,
       depthWrite: true,
@@ -158,6 +180,10 @@ export function InstancedGrass({ count = 7500, radius = 48 }) {
   useFrame((state) => {
     material.uniforms.uTime.value = state.clock.elapsedTime;
     material.uniforms.uPlayerPos.value.copy(sharedPlayerPos);
+    material.uniforms.uWindStrength.value = livingWorldState.windStrength;
+    material.uniforms.uAutumnFactor.value = livingWorldState.autumnFactor;
+    material.uniforms.uSnowAccum.value = livingWorldState.snowAccumulation;
+    material.uniforms.uDayFactor.value = livingWorldState.dayFactor;
   });
 
   return (

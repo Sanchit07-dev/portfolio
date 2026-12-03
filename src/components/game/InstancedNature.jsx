@@ -11,7 +11,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { generateVegetationAndRocks } from '../../data/worldConfig';
 import { INSTANCED_PROPS_CONFIG } from '../../data/worldRegistry';
-import { sharedPlayerPos } from '../../physics/runtimeRefs';
+import { sharedPlayerPos, livingWorldState } from '../../physics/runtimeRefs';
 import {
   getWorldPaletteTexture,
   buildMergedPaletteGeometry,
@@ -46,6 +46,10 @@ function distToSegmentSq(px, py, pz, ax, ay, az, bx, by, bz) {
 const _dummy = new THREE.Object3D();
 const _swayEuler = new THREE.Euler();
 const _swayQuat = new THREE.Quaternion();
+const _colWhite = new THREE.Color('#FFFFFF');
+const _colAutumnOak = new THREE.Color('#F59E0B');
+const _colAutumnBirch = new THREE.Color('#FB923C');
+const _colSnowFrost = new THREE.Color('#E2E8F0');
 
 export function InstancedNature() {
   const { camera } = useThree();
@@ -323,6 +327,15 @@ export function InstancedNature() {
     const headY = sharedPlayerPos.y + 1.4;
     const headZ = sharedPlayerPos.z;
     const lerpRate = Math.min(1, delta * 7);
+    const windMul = livingWorldState.windStrength;
+    const autumnF = livingWorldState.autumnFactor;
+    const snowF = livingWorldState.snowAccumulation;
+
+    // Seasonal foliage tint & night lantern boost
+    foliageMaterials.pine.color.copy(_colWhite).lerp(_colSnowFrost, snowF * 0.65);
+    foliageMaterials.oak.color.copy(_colWhite).lerp(_colAutumnOak, autumnF * 0.85).lerp(_colSnowFrost, snowF * 0.75);
+    foliageMaterials.birch.color.copy(_colWhite).lerp(_colAutumnBirch, autumnF * 0.9).lerp(_colSnowFrost, snowF * 0.8);
+    foliageMaterials.lanternGlow.emissiveIntensity = 1.4 + (1.0 - livingWorldState.dayFactor) * 2.6;
 
     // 1. Pine Foliage (3 ascending camera-facing evergreen cards per tree)
     if (pineFoliageRef.current) {
@@ -335,7 +348,7 @@ export function InstancedNature() {
         pineScales.current[i] += (targetScale - pineScales.current[i]) * lerpRate;
         const baseS = t.scale * pineScales.current[i];
 
-        const sway = Math.sin(time * 2.1 + t.pos[0] * 0.25 + t.pos[2] * 0.25) * 0.07;
+        const sway = Math.sin(time * (2.1 + windMul * 0.4) + t.pos[0] * 0.25 + t.pos[2] * 0.25) * 0.065 * windMul;
         _swayEuler.set(0, 0, sway);
         _swayQuat.setFromEuler(_swayEuler);
 
@@ -364,7 +377,7 @@ export function InstancedNature() {
         oakScales.current[i] += (targetScale - oakScales.current[i]) * lerpRate;
         const baseS = t.scale * oakScales.current[i];
 
-        const sway = Math.cos(time * 1.9 + t.pos[0] * 0.3) * 0.08;
+        const sway = Math.cos(time * (1.9 + windMul * 0.4) + t.pos[0] * 0.3) * 0.075 * windMul;
         _swayEuler.set(0, 0, sway);
         _swayQuat.setFromEuler(_swayEuler);
 
@@ -393,7 +406,7 @@ export function InstancedNature() {
         birchScales.current[i] += (targetScale - birchScales.current[i]) * lerpRate;
         const baseS = t.scale * birchScales.current[i];
 
-        const sway = Math.sin(time * 2.4 + t.pos[2] * 0.25) * 0.095;
+        const sway = Math.sin(time * (2.4 + windMul * 0.4) + t.pos[2] * 0.25) * 0.085 * windMul;
         _swayEuler.set(0, 0, sway);
         _swayQuat.setFromEuler(_swayEuler);
 

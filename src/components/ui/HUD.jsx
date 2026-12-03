@@ -8,7 +8,7 @@ import React from 'react';
 import { useGameStore } from '../../store/gameStore';
 import { DEVELOPER_PROFILE } from '../../data/gameData';
 import { MiniMap } from './MiniMap';
-import { Volume2, VolumeX, Menu, BookOpen, Backpack, Sparkles, HelpCircle, Compass, Scroll, RotateCcw } from 'lucide-react';
+import { Volume2, VolumeX, Menu, BookOpen, Backpack, Sparkles, HelpCircle, Scroll, RotateCcw, Sun, CloudRain, Snowflake, Wind, Zap } from 'lucide-react';
 
 export function HUD() {
   const gameState = useGameStore((state) => state.gameState);
@@ -24,12 +24,19 @@ export function HUD() {
   const setPaused = useGameStore((state) => state.setPaused);
   const switchToClassic = useGameStore((state) => state.switchToClassic);
   const respawnPlayer = useGameStore((state) => state.respawnPlayer);
+  const livingWorldMeta = useGameStore((state) => state.livingWorldMeta);
 
   // Render HUD only during active gameplay states (not during loading or intro menu)
   if (gameState === 'loading' || gameState === 'menu' || (gameMode !== 'playing' && gameState !== 'playing')) return null;
 
   const activeQuest = quests.find((q) => q.id === activeQuestId);
   const completedCount = quests.filter((q) => q.completed).length;
+
+  const WeatherIcon =
+    livingWorldMeta.weather === 'rain' ? CloudRain :
+    livingWorldMeta.weather === 'storm' ? Zap :
+    livingWorldMeta.weather === 'snow' ? Snowflake :
+    livingWorldMeta.weather === 'windy' ? Wind : Sun;
 
   return (
     <div className="absolute inset-0 pointer-events-none z-20 flex flex-col justify-between p-3 sm:p-5 select-none font-sans">
@@ -133,6 +140,16 @@ export function HUD() {
 
           {/* MiniMap Component */}
           <MiniMap />
+
+          {/* Living World UTC Clock & Weather Pill */}
+          <div className="flex items-center gap-1.5 bg-[#1C1917]/85 text-amber-200 px-3 py-1.5 rounded-xl border border-[#78350F]/80 text-[11px] font-mono shadow-lg pointer-events-auto capitalize">
+            <WeatherIcon size={13} className="text-orange-400" />
+            <span className="font-bold">{livingWorldMeta.timeLabel}</span>
+            <span className="text-neutral-500">•</span>
+            <span>{livingWorldMeta.season}</span>
+            <span className="text-neutral-500">•</span>
+            <span>{livingWorldMeta.weather}</span>
+          </div>
         </div>
       </div>
 

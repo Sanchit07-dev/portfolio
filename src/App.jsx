@@ -13,6 +13,7 @@ import { MobileControls } from './components/ui/MobileControls';
 import { GameModals } from './components/ui/GameModals';
 import { CinematicIntro, PauseMenu } from './components/ui/CinematicIntro';
 import { LoadingScreen } from './components/ui/LoadingScreen';
+import { LivingWorldDebug } from './components/ui/LivingWorldDebug';
 
 // Existing Portfolio components (100% preserved)
 import Navbar from './components/Navbar.jsx';
@@ -85,6 +86,9 @@ export default function App() {
 
       {/* Pause Menu (ESC) */}
       <PauseMenu />
+
+      {/* Dev-only Living World Debug GUI */}
+      {import.meta.env.DEV && <LivingWorldDebug />}
 
       {/* Dynamic Toast Notifications (Respawn / Quality / Milestones) */}
       {toasts.length > 0 && (

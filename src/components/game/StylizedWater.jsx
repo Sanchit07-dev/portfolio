@@ -9,9 +9,11 @@ import React, { useMemo, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { WORLD_BOUNDS } from '../../data/worldConfig';
+import { livingWorldState } from '../../physics/runtimeRefs';
 
 const waterVertexShader = `
   uniform float uTime;
+  uniform float uFreezeFactor;
   varying vec2 vUv;
   varying vec3 vWorldPos;
 
@@ -19,8 +21,8 @@ const waterVertexShader = `
     vUv = uv;
     vec3 pos = position;
 
-    // Gentle surface wave displacement
-    float wave = sin(uTime * 1.6 + pos.x * 0.14 + pos.y * 0.14) * 0.06;
+    // Gentle surface wave displacement (dampens to 0 when frozen)
+    float wave = sin(uTime * 1.6 + pos.x * 0.14 + pos.y * 0.14) * 0.06 * (1.0 - uFreezeFactor);
     pos.z += wave;
 
     vec4 worldPosition = modelMatrix * vec4(pos, 1.0);
@@ -37,6 +39,8 @@ const waterFragmentShader = `
   uniform vec3 uFoamColor;
   uniform float uIslandRadius;
   uniform float uIsOcean;
+  uniform float uFreezeFactor;
+  uniform float uDayFactor;
 
   varying vec2 vUv;
   varying vec3 vWorldPos;
@@ -44,24 +48,21 @@ const waterFragmentShader = `
   void main() {
     float foamStrength = 0.0;
     float depthFactor = 0.5;
+    float animTime = uTime * (1.0 - uFreezeFactor * 0.92);
 
     if (uIsOcean > 0.5) {
-      // World-space shoreline distance outside main island coast
       float coastDist = max(0.0, length(vWorldPos.xz) - uIslandRadius);
       depthFactor = clamp(coastDist / 45.0, 0.0, 1.0);
 
-      // Animated ripples lapping outward from island shore
       float rippleBand = 1.0 - smoothstep(0.0, 14.0, coastDist);
-      float rippleWave = sin(coastDist * 1.8 - uTime * 2.4);
+      float rippleWave = sin(coastDist * 1.8 - animTime * 2.4);
       foamStrength = smoothstep(0.55, 0.96, rippleWave) * rippleBand;
-      // Direct shoreline foam line
       foamStrength = max(foamStrength, 1.0 - smoothstep(0.0, 2.2, coastDist));
     } else {
-      // Lake edge shoreline foam
       float dist = length(vUv - 0.5) * 2.0;
       depthFactor = clamp(1.0 - smoothstep(0.0, 0.9, dist), 0.0, 1.0);
 
-      float rippleWave = sin(dist * 26.0 - uTime * 2.5);
+      float rippleWave = sin(dist * 26.0 - animTime * 2.5);
       foamStrength = smoothstep(0.68, 0.97, rippleWave) * smoothstep(0.45, 0.96, dist);
       foamStrength = max(foamStrength, smoothstep(0.93, 1.0, dist) * 0.85);
     }
@@ -69,11 +70,21 @@ const waterFragmentShader = `
     vec3 waterColor = mix(uShallowColor, uDeepColor, depthFactor);
     vec3 finalColor = mix(waterColor, uFoamColor, foamStrength * 0.78);
 
-    // Sun specular sparkle on ripples
-    float glint = pow(max(0.0, sin(vWorldPos.x * 0.75 + uTime * 1.1) * cos(vWorldPos.z * 0.75 + uTime * 0.9)), 14.0) * 0.22;
-    finalColor += vec3(glint);
+    // Sun / moon specular sparkle on liquid ripples
+    float glint = pow(max(0.0, sin(vWorldPos.x * 0.75 + animTime * 1.1) * cos(vWorldPos.z * 0.75 + animTime * 0.9)), 14.0) * 0.22;
+    finalColor += vec3(glint) * (1.0 - uFreezeFactor * 0.6);
 
-    gl_FragColor = vec4(finalColor, 0.9);
+    // Winter ice surface transition
+    if (uFreezeFactor > 0.01) {
+      float icePattern = sin(vWorldPos.x * 0.9) * cos(vWorldPos.z * 0.9) * 0.5 + 0.5;
+      vec3 iceCol = mix(vec3(0.75, 0.91, 0.99), vec3(0.92, 0.97, 1.0), icePattern);
+      finalColor = mix(finalColor, iceCol, uFreezeFactor * 0.88);
+    }
+
+    // Day/night ambient tint
+    finalColor *= (0.38 + 0.62 * uDayFactor);
+
+    gl_FragColor = vec4(finalColor, mix(0.9, 0.98, uFreezeFactor));
   }
 `;
 
@@ -89,6 +100,8 @@ export function StylizedWater() {
         uFoamColor: { value: new THREE.Color('#E0F2FE') },
         uIslandRadius: { value: WORLD_BOUNDS.radius },
         uIsOcean: { value: 0.0 },
+        uFreezeFactor: { value: 0.0 },
+        uDayFactor: { value: 1.0 },
       },
       transparent: true,
       side: THREE.DoubleSide,
@@ -107,6 +120,8 @@ export function StylizedWater() {
         uFoamColor: { value: new THREE.Color('#BAE6FD') },
         uIslandRadius: { value: WORLD_BOUNDS.radius + 14.5 },
         uIsOcean: { value: 1.0 },
+        uFreezeFactor: { value: 0.0 },
+        uDayFactor: { value: 1.0 },
       },
       transparent: true,
       side: THREE.DoubleSide,
@@ -124,7 +139,12 @@ export function StylizedWater() {
   useFrame((state) => {
     const t = state.clock.elapsedTime;
     lakeMaterial.uniforms.uTime.value = t;
+    lakeMaterial.uniforms.uFreezeFactor.value = livingWorldState.freezeFactor;
+    lakeMaterial.uniforms.uDayFactor.value = livingWorldState.dayFactor;
+
     oceanMaterial.uniforms.uTime.value = t;
+    oceanMaterial.uniforms.uFreezeFactor.value = livingWorldState.freezeFactor * 0.75;
+    oceanMaterial.uniforms.uDayFactor.value = livingWorldState.dayFactor;
   });
 
   return (

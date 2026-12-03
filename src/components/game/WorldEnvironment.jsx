@@ -7,6 +7,7 @@
 // ─────────────────────────────────────────────
 
 import React, { useMemo, useEffect } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RigidBody, CylinderCollider, CuboidCollider } from '@react-three/rapier';
 import {
@@ -31,7 +32,12 @@ import { WORLD_LOCATIONS } from '../../data/gameData';
 import { WORLD_BOUNDS, WORLD_NPCS, STATIC_COLLIDERS, generateVegetationAndRocks } from '../../data/worldConfig';
 import { RESPAWN_REGISTRY, PORTFOLIO_AREAS } from '../../data/worldRegistry';
 import { getWorldPaletteTexture, buildMergedPaletteGeometry } from '../../utils/geometryMerger';
+import { livingWorldState } from '../../physics/runtimeRefs';
 import { useGameStore } from '../../store/gameStore';
+
+const _terrainBase = new THREE.Color('#FFFFFF');
+const _terrainSnow = new THREE.Color('#F1F5F9');
+const _terrainAutumn = new THREE.Color('#FDE68A');
 
 export function WorldEnvironment() {
   const collectibles = useGameStore((state) => state.collectibles);
@@ -90,6 +96,14 @@ export function WorldEnvironment() {
       paletteMaterial.dispose();
     };
   }, [mergedTerrainGeo, paletteMaterial]);
+
+  // Smooth seasonal terrain tint (autumn warmth & winter snow cover)
+  useFrame(() => {
+    paletteMaterial.color
+      .copy(_terrainBase)
+      .lerp(_terrainAutumn, livingWorldState.autumnFactor * 0.25)
+      .lerp(_terrainSnow, livingWorldState.snowAccumulation * 0.82);
+  });
 
   return (
     <WorldAutoRegistry>

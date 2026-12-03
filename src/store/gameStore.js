@@ -100,6 +100,19 @@ export const useGameStore = create((set, get) => ({
   reduceMotion: false,
   lockTime: false,
   timeOfDay: 0.32,
+  livingWorldOverride: {
+    enabled: false,
+    timeOfDay: 0.5,
+    season: 'summer',
+    weather: 'clear',
+  },
+  livingWorldMeta: {
+    timeLabel: '12:00',
+    season: 'summer',
+    weather: 'clear',
+    isUTC: true,
+  },
+  lightningNonce: 0,
   showPlayerCard: false,
   showQuestTracker: false,
   activePanel: null,
@@ -235,6 +248,20 @@ export const useGameStore = create((set, get) => ({
   },
 
   clearTeleportTarget: () => set({ teleportTarget: null }),
+
+  setLivingWorldOverride: (patch) =>
+    set((state) => ({
+      livingWorldOverride: { ...state.livingWorldOverride, ...patch },
+    })),
+
+  resetLivingWorldOverride: () =>
+    set((state) => ({
+      livingWorldOverride: { ...state.livingWorldOverride, enabled: false },
+    })),
+
+  setLivingWorldMeta: (meta) => set({ livingWorldMeta: meta }),
+
+  triggerLightning: () => set((state) => ({ lightningNonce: state.lightningNonce + 1 })),
 
   // Quality Presets with FPS Auto-detection
   setGraphicsQuality: (quality) => {
