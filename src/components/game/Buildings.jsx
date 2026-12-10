@@ -618,3 +618,57 @@ export function LakePier({ position = [-50, 0, 40], rotation = 0 }) {
     </group>
   );
 }
+
+// 11. ACHIEVEMENT TEMPLE (Certificates, Achievements & Services)
+export function AchievementTemple({ position = [62, 0, 48] }) {
+  const trophyRef = useRef();
+
+  useFrame((state, delta) => {
+    if (trophyRef.current) {
+      trophyRef.current.rotation.y += delta * 0.9;
+      trophyRef.current.position.y = 2.1 + Math.sin(state.clock.elapsedTime * 2.2) * 0.14;
+    }
+  });
+
+  return (
+    <group position={position} rotation={[0, -Math.PI / 4, 0]}>
+      {/* Stepped Marble/Stone Base */}
+      <mesh position={[0, 0.2, 0]} receiveShadow castShadow>
+        <cylinderGeometry args={[5.4, 5.8, 0.4, 8]} />
+        <meshStandardMaterial color="#78716C" roughness={0.85} flatShading />
+      </mesh>
+      <mesh position={[0, 0.5, 0]} receiveShadow castShadow>
+        <cylinderGeometry args={[4.4, 4.7, 0.3, 8]} />
+        <meshStandardMaterial color="#A8A29E" roughness={0.8} flatShading />
+      </mesh>
+
+      {/* 4 Temple Pillars */}
+      {[[-2.6, -2.6], [2.6, -2.6], [-2.6, 2.6], [2.6, 2.6]].map(([px, pz], idx) => (
+        <mesh key={idx} position={[px, 2.35, pz]} castShadow receiveShadow>
+          <cylinderGeometry args={[0.32, 0.38, 3.4, 8]} />
+          <meshStandardMaterial color="#E7E5E4" roughness={0.65} flatShading />
+        </mesh>
+      ))}
+
+      {/* Temple Entablature & Golden Dome */}
+      <mesh position={[0, 4.2, 0]} castShadow>
+        <boxGeometry args={[6.4, 0.45, 6.4]} />
+        <meshStandardMaterial color="#57534E" roughness={0.8} flatShading />
+      </mesh>
+      <mesh position={[0, 5.1, 0]} castShadow>
+        <coneGeometry args={[4.2, 1.6, 4]} rotation={[0, Math.PI / 4, 0]} />
+        <meshStandardMaterial color="#EC4899" roughness={0.5} flatShading />
+      </mesh>
+
+      {/* Central Pedestal & Floating Trophy Crystal */}
+      <mesh position={[0, 1.0, 0]} castShadow>
+        <boxGeometry args={[1.2, 0.7, 1.2]} />
+        <meshStandardMaterial color="#44403C" flatShading />
+      </mesh>
+      <mesh ref={trophyRef} position={[0, 2.1, 0]}>
+        <octahedronGeometry args={[0.62, 0]} />
+        <meshStandardMaterial color="#F472B6" emissive="#EC4899" emissiveIntensity={1.4} metalness={0.4} />
+      </mesh>
+    </group>
+  );
+}

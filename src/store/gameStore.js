@@ -81,13 +81,19 @@ export const useGameStore = create((set, get) => ({
   teleportTarget: null, // [x, y, z] requested teleport position
 
   // Quests & progress
-  quests: saved?.quests || QUESTS,
+  quests: (saved?.quests?.length === QUESTS.length && saved?.quests?.[0]?.xpReward) ? saved.quests : QUESTS,
   activeQuestId: saved?.activeQuestId || 'q1',
   completedQuests: saved?.completedQuests || [],
+  discoveredLocations: saved?.discoveredLocations || [],
+  inspectedProjects: saved?.inspectedProjects || [],
   questNotification: null, // { title, message }
 
+  // Interactive NPC Dialogue & Quick Recruiter Navigation
+  activeDialogue: null, // NPC data object
+  quickNavOpen: false,
+
   // Inventory & Collectibles
-  collectibles: saved?.collectibles || COLLECTIBLES,
+  collectibles: (saved?.collectibles?.length === COLLECTIBLES.length) ? saved.collectibles : COLLECTIBLES,
   inventory: saved?.inventory || [],
   totalXP: saved?.totalXP || 0,
   level: DEVELOPER_PROFILE.level,
@@ -304,7 +310,7 @@ export const useGameStore = create((set, get) => ({
 
   openModal: (modalId, projectData = null) => {
     soundManager.playInteract();
-    set({ activeModal: modalId, activeProject: projectData, isPaused: true });
+    set({ activeModal: modalId, activeProject: projectData, activeDialogue: null, quickNavOpen: false, isPaused: true });
   },
 
   closeModal: () => {
@@ -312,11 +318,61 @@ export const useGameStore = create((set, get) => ({
     set({ activeModal: null, activeProject: null, isPaused: false });
   },
 
+  startDialogue: (npcData) => {
+    try {
+      soundManager.playInteract();
+    } catch {
+      // ignore
+    }
+    set({ activeDialogue: npcData, activeModal: null, quickNavOpen: false, isPaused: true });
+  },
+
+  closeDialogue: () => {
+    try {
+      soundManager.playClick();
+    } catch {
+      // ignore
+    }
+    set({ activeDialogue: null, isPaused: false });
+  },
+
+  openQuickNav: () => {
+    try {
+      soundManager.playClick();
+    } catch {
+      // ignore
+    }
+    set({ quickNavOpen: true, activeDialogue: null, isPaused: true });
+  },
+
+  closeQuickNav: () => {
+    try {
+      soundManager.playClick();
+    } catch {
+      // ignore
+    }
+    set({ quickNavOpen: false, isPaused: false });
+  },
+
   triggerInteract: () => {
     const nearby = get().nearbyInteractable;
     if (!nearby) return;
 
-    soundManager.playInteract();
+    try {
+      soundManager.playInteract();
+    } catch {
+      // ignore
+    }
+
+    if (nearby.type === 'npc') {
+      get().startDialogue(nearby.data);
+      return;
+    }
+
+    if (nearby.type === 'exhibit') {
+      get().inspectProjectExhibit(nearby.data);
+      return;
+    }
 
     if (nearby.type === 'project') {
       get().openProject(nearby.data);
@@ -335,8 +391,8 @@ export const useGameStore = create((set, get) => ({
       get().openPanel('testimonials');
       return;
     }
+    get().discoverLocation(locationId);
     get().openModal(locationId, nearby.data);
-    get().checkQuestProgress(locationId);
   },
 
   openPanel: (panel) => {
@@ -556,36 +612,151 @@ export const useGameStore = create((set, get) => ({
     }, 4000);
   },
 
-  checkQuestProgress: (locationId) => {
+  // Complete Quest 1 (Meet the Village Guide) and accept Quest 2
+  completeGuideQuest: () => {
     const { quests, completedQuests, totalXP } = get();
-    const currentQuest = quests.find((q) => q.targetLocation === locationId && !q.completed);
-
-    if (currentQuest) {
-      soundManager.playQuestComplete();
-      const updatedQuests = quests.map((q) =>
-        q.id === currentQuest.id ? { ...q, completed: true } : q
-      );
-      const newCompleted = [...completedQuests, currentQuest.id];
-      const nextQuest = updatedQuests.find((q) => !q.completed);
-      const newXP = totalXP + 100;
-
+    const q1 = quests.find((q) => q.id === 'q1');
+    if (q1 && !q1.completed) {
+      try {
+        soundManager.playQuestComplete();
+      } catch {
+        // ignore
+      }
+      const updatedQuests = quests.map((q) => {
+        if (q.id === 'q1') return { ...q, progress: 1, completed: true, accepted: true };
+        if (q.id === 'q2') return { ...q, accepted: true };
+        return q;
+      });
       set({
         quests: updatedQuests,
-        completedQuests: newCompleted,
-        activeQuestId: nextQuest ? nextQuest.id : null,
-        totalXP: newXP,
+        completedQuests: [...completedQuests, 'q1'],
+        activeQuestId: 'q2',
+        totalXP: totalXP + (q1.xpReward || 100),
         questNotification: {
           title: 'Quest Completed!',
-          message: `${currentQuest.title} - ${currentQuest.reward}`
-        }
+          message: `${q1.title} — ${q1.reward}`,
+        },
       });
-
       get().saveProgress();
-
-      setTimeout(() => {
-        set({ questNotification: null });
-      }, 5000);
+      setTimeout(() => set({ questNotification: null }), 4500);
+    } else {
+      // Ensure q2 is accepted if q1 was already completed
+      const updatedQuests = quests.map((q) => (q.id === 'q2' ? { ...q, accepted: true } : q));
+      set({ quests: updatedQuests, activeQuestId: updatedQuests.find((q) => !q.completed)?.id || null });
+      get().saveProgress();
     }
+  },
+
+  // Track location discovery (Quest 2: Discover 3 portfolio locations, Quest 4: Communication Tower)
+  discoverLocation: (locationId) => {
+    const validDistricts = ['house', 'skills', 'castle', 'mountain', 'tower'];
+    const normalized = locationId === 'house_interior' ? 'house' : locationId;
+    if (!validDistricts.includes(normalized)) return;
+
+    const { discoveredLocations, quests, completedQuests, totalXP } = get();
+    const isNewLocation = !discoveredLocations.includes(normalized);
+    const nextDiscovered = isNewLocation ? [...discoveredLocations, normalized] : discoveredLocations;
+
+    let addedXP = isNewLocation ? 40 : 0;
+    let notification = isNewLocation
+      ? {
+          title: 'Location Discovered!',
+          message: `Explored ${WORLD_LOCATIONS.find((l) => l.id === normalized)?.name || normalized} (+40 XP)`,
+        }
+      : null;
+
+    const nextCompleted = [...completedQuests];
+    const updatedQuests = quests.map((q) => {
+      if (q.id === 'q2' && !q.completed) {
+        const prog = Math.min(q.target, nextDiscovered.length);
+        const done = prog >= q.target;
+        if (done) {
+          addedXP += q.xpReward || 150;
+          nextCompleted.push('q2');
+          notification = { title: 'Quest Completed!', message: `${q.title} — ${q.reward}` };
+          try { soundManager.playQuestComplete(); } catch { /* ignore */ }
+        }
+        return { ...q, accepted: true, progress: prog, completed: done };
+      }
+      if (q.id === 'q4' && normalized === 'tower' && !q.completed) {
+        addedXP += q.xpReward || 250;
+        nextCompleted.push('q4');
+        notification = { title: 'Quest Completed!', message: `${q.title} — ${q.reward}` };
+        try { soundManager.playQuestComplete(); } catch { /* ignore */ }
+        return { ...q, accepted: true, progress: 1, completed: true };
+      }
+      return q;
+    });
+
+    const nextActive = updatedQuests.find((q) => !q.completed)?.id || null;
+
+    set({
+      discoveredLocations: nextDiscovered,
+      quests: updatedQuests,
+      completedQuests: nextCompleted,
+      activeQuestId: nextActive,
+      totalXP: totalXP + addedXP,
+      questNotification: notification || get().questNotification,
+    });
+
+    get().saveProgress();
+    if (notification) {
+      setTimeout(() => set({ questNotification: null }), 4500);
+    }
+  },
+
+  // Inspect an in-world Project Exhibit chest (Quest 3: Inspect 3 project exhibits)
+  inspectProjectExhibit: (project) => {
+    if (!project) return;
+    const { inspectedProjects, quests, completedQuests, totalXP } = get();
+    const isNew = !inspectedProjects.includes(project.id);
+    const nextInspected = isNew ? [...inspectedProjects, project.id] : inspectedProjects;
+
+    let addedXP = isNew ? 50 : 0;
+    let notification = isNew
+      ? { title: 'Exhibit Inspected!', message: `${project.title} (+50 XP)` }
+      : null;
+
+    const nextCompleted = [...completedQuests];
+    const updatedQuests = quests.map((q) => {
+      if (q.id === 'q3' && !q.completed) {
+        const prog = Math.min(q.target, nextInspected.length);
+        const done = prog >= q.target;
+        if (done) {
+          addedXP += q.xpReward || 200;
+          nextCompleted.push('q3');
+          notification = { title: 'Quest Completed!', message: `${q.title} — ${q.reward}` };
+          try { soundManager.playQuestComplete(); } catch { /* ignore */ }
+        }
+        return { ...q, accepted: true, progress: prog, completed: done };
+      }
+      return q;
+    });
+
+    const nextActive = updatedQuests.find((q) => !q.completed)?.id || null;
+
+    set({
+      inspectedProjects: nextInspected,
+      quests: updatedQuests,
+      completedQuests: nextCompleted,
+      activeQuestId: nextActive,
+      totalXP: totalXP + addedXP,
+      activeModal: 'project-detail',
+      activeProject: project,
+      activeDialogue: null,
+      isPaused: true,
+      questNotification: notification || get().questNotification,
+    });
+
+    get().discoverLocation('castle');
+    get().saveProgress();
+    if (notification) {
+      setTimeout(() => set({ questNotification: null }), 4500);
+    }
+  },
+
+  checkQuestProgress: (locationId) => {
+    get().discoverLocation(locationId);
   },
 
   saveProgress: () => {
@@ -594,9 +765,11 @@ export const useGameStore = create((set, get) => ({
         quests: get().quests,
         completedQuests: get().completedQuests,
         activeQuestId: get().activeQuestId,
+        discoveredLocations: get().discoveredLocations,
+        inspectedProjects: get().inspectedProjects,
         collectibles: get().collectibles,
         inventory: get().inventory,
-        totalXP: get().totalXP
+        totalXP: get().totalXP,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
@@ -612,13 +785,15 @@ export const useGameStore = create((set, get) => ({
       quests: QUESTS,
       completedQuests: [],
       activeQuestId: 'q1',
+      discoveredLocations: [],
+      inspectedProjects: [],
       collectibles: COLLECTIBLES,
       inventory: [],
       totalXP: 0,
       questNotification: {
         title: 'Progress Reset',
-        message: 'Your quest logs and relics have been renewed.'
-      }
+        message: 'Your quest logs, locations, and tokens have been renewed.',
+      },
     });
     setTimeout(() => set({ questNotification: null }), 3000);
   },

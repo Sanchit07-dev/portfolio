@@ -14,6 +14,8 @@ import { GameModals } from './components/ui/GameModals';
 import { CinematicIntro, PauseMenu } from './components/ui/CinematicIntro';
 import { LoadingScreen } from './components/ui/LoadingScreen';
 import { LivingWorldDebug } from './components/ui/LivingWorldDebug';
+import { DialogueOverlay } from './components/ui/DialogueOverlay';
+import { QuickNavDrawer } from './components/ui/QuickNavDrawer';
 
 // Existing Portfolio components (100% preserved)
 import Navbar from './components/Navbar.jsx';
@@ -80,6 +82,12 @@ export default function App() {
 
       {/* Interactive Destination Modals (Developer House, Skills, Castle, Mountain, Tower) */}
       <GameModals />
+
+      {/* Interactive NPC Dialogue with Typing & Choices */}
+      <DialogueOverlay />
+
+      {/* Quick Recruiter Portfolio Navigation */}
+      <QuickNavDrawer />
 
       {/* Opening Title Sequence */}
       <CinematicIntro />

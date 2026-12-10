@@ -25,8 +25,12 @@ export function usePlayerControls() {
   const isPaused = useGameStore((state) => state.isPaused);
   const activeModal = useGameStore((state) => state.activeModal);
   const activePanel = useGameStore((state) => state.activePanel);
+  const activeDialogue = useGameStore((state) => state.activeDialogue);
+  const quickNavOpen = useGameStore((state) => state.quickNavOpen);
   const closeModal = useGameStore((state) => state.closeModal);
   const closePanel = useGameStore((state) => state.closePanel);
+  const closeDialogue = useGameStore((state) => state.closeDialogue);
+  const closeQuickNav = useGameStore((state) => state.closeQuickNav);
   const respawnPlayer = useGameStore((state) => state.respawnPlayer);
 
   useEffect(() => {
@@ -41,7 +45,11 @@ export function usePlayerControls() {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
 
       if (e.code === 'Escape') {
-        if (activeModal) {
+        if (activeDialogue) {
+          closeDialogue();
+        } else if (quickNavOpen) {
+          closeQuickNav();
+        } else if (activeModal) {
           closeModal();
         } else if (activePanel) {
           closePanel();
@@ -51,8 +59,8 @@ export function usePlayerControls() {
         return;
       }
 
-      // Ignore movement/interaction keys while paused or modal/panel open
-      if (isPaused || activeModal || activePanel) return;
+      // Ignore movement/interaction keys while paused or modal/panel/dialogue open
+      if (isPaused || activeModal || activePanel || activeDialogue || quickNavOpen) return;
 
       switch (e.code) {
         case 'KeyW':
@@ -133,7 +141,7 @@ export function usePlayerControls() {
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
     };
-  }, [gameState, gameMode, triggerInteract, respawnPlayer, setPaused, isPaused, activeModal, activePanel, closeModal, closePanel]);
+  }, [gameState, gameMode, triggerInteract, respawnPlayer, setPaused, isPaused, activeModal, activePanel, activeDialogue, quickNavOpen, closeModal, closePanel, closeDialogue, closeQuickNav]);
 
   return movement;
 }

@@ -61,62 +61,62 @@ export const WORLD_LOCATIONS = [
   },
   {
     id: 'house',
-    name: 'Developer House',
-    category: 'About Me',
+    name: 'Developer Headquarters',
+    category: 'About Me & Education',
     coordinates: [-35, 0, -22],
     color: '#10B981',
     showBeacon: true,
-    description: 'A cozy cottage with open doors housing Sanchit\'s personal workshop, desk, and background.',
+    description: 'A cozy cottage with open doors housing Sanchit\'s personal workshop, education, and background.',
     npcName: 'Sanchit Baviskar',
     npcTitle: 'Full-Stack Developer',
     dialogue: [
-      "Hey there! Welcome to my workshop.",
+      "Hey there! Welcome to Developer Headquarters.",
       "I am a full-stack engineer based in Pune, India, building modern web apps with React, Node.js, and PostgreSQL.",
-      "Step right inside the doorway to inspect my background, education, and principles!"
+      "Step right inside the doorway to inspect my background, education at VIT Pune, and engineering principles!"
     ]
   },
   {
     id: 'skills',
-    name: 'Skill Training Grounds',
+    name: 'Skills Forge',
     category: 'Technical Skills',
     coordinates: [-55, 0, 24],
     color: '#8B5CF6',
     showBeacon: true,
-    description: 'An ancient stone training dojo displaying verified technical abilities and weapon proficiencies.',
+    description: 'An ancient stone forge displaying verified programming languages, frameworks, and tools.',
     npcName: 'Master Syntax',
-    npcTitle: 'Training Master',
+    npcTitle: 'Forge Master',
     dialogue: [
-      "Welcome warrior! Here we hone languages, frontend react architectures, backend spells, and relational database schemas.",
-      "Only battle-tested technologies are forged into these stones. Inspect the pillars to view Sanchit's technical arsenal!"
+      "Welcome to the Skills Forge! Here we temper React architectures, Node.js APIs, and PostgreSQL schemas.",
+      "Only battle-tested technologies are forged into these stones. Inspect the anvil to view Sanchit's technical arsenal!"
     ]
   },
   {
     id: 'castle',
-    name: 'Project Castle',
+    name: 'Project Museum',
     category: 'Featured Projects',
     coordinates: [55, 0, -52],
     color: '#F97316',
     showBeacon: true,
-    description: 'A grand stone citadel safeguarding Sanchit\'s verified software projects and applications.',
+    description: 'A grand stone museum safeguarding Sanchit\'s interactive 3D project exhibits and GitHub builds.',
     npcName: 'Archivist Thorne',
-    npcTitle: 'Castle Curator',
+    npcTitle: 'Museum Curator',
     dialogue: [
-      "Greetings! Within this fortress lie the chambers of completed works and architectural concepts.",
-      "Approach each glowing treasure chest to inspect project blueprints, technology stacks, GitHub repositories, and live builds!"
+      "Greetings! Welcome to the Project Museum.",
+      "Approach any of the 3 glowing exhibit chests in the courtyard and press E to inspect project blueprints, tech stacks, and GitHub links!"
     ]
   },
   {
     id: 'mountain',
-    name: 'Achievement Highlands',
-    category: 'Milestones & Services',
+    name: 'Achievement Temple',
+    category: 'Certificates & Achievements',
     coordinates: [62, 0, 48],
     color: '#EC4899',
     showBeacon: true,
-    description: 'A majestic highland summit showcasing milestones, freelance capabilities, and client services.',
+    description: 'A stepped stone temple showcasing certificates, milestones, and engineering services.',
     npcName: 'Priestess Althea',
     npcTitle: 'Keeper of Records',
     dialogue: [
-      "You have traveled far across the highlands! Here stand the monoliths of verified milestones and freelance offerings.",
+      "You have arrived at the Achievement Temple! Here stand the monoliths of verified milestones and freelance offerings.",
       "From full-stack web builds to custom APIs and secure database integrations, discover what Sanchit delivers!"
     ]
   },
@@ -187,57 +187,71 @@ export const SKILL_CATEGORIES = [
 export const QUESTS = [
   {
     id: 'q1',
-    title: 'Discover the Developer',
-    targetLocation: 'house',
-    locationName: 'Developer House',
-    objective: 'Visit the Developer House to discover Sanchit\'s background and philosophy.',
-    reward: 'Developer Crest & 100 XP',
+    title: 'Meet the Village Guide',
+    type: 'guide',
+    targetLocation: 'spawn',
+    locationName: 'Village Square',
+    objective: 'Speak with Guide Kenneth in the Village Square to begin your journey.',
+    progress: 0,
+    target: 1,
+    xpReward: 100,
+    reward: 'Adventurer Compass & 100 XP',
+    accepted: true,
     completed: false
   },
   {
     id: 'q2',
-    title: 'Master the Skills',
-    targetLocation: 'skills',
-    locationName: 'Skill Training Grounds',
-    objective: 'Inspect the ancient skill grounds to review verified tech stacks.',
-    reward: 'Scroll of Knowledge & 150 XP',
+    title: 'Discover Portfolio Locations',
+    type: 'discover',
+    targetLocation: 'world',
+    locationName: 'Any 3 Districts',
+    objective: 'Discover 3 portfolio locations (HQ, Museum, Skills Forge, Temple, or Tower).',
+    progress: 0,
+    target: 3,
+    xpReward: 150,
+    reward: 'Realm Explorer Crest & 150 XP',
+    accepted: false,
     completed: false
   },
   {
     id: 'q3',
-    title: 'Discover the Projects',
+    title: 'Inspect Project Exhibits',
+    type: 'projects',
     targetLocation: 'castle',
-    locationName: 'Project Castle',
-    objective: 'Brave the Project Castle and open the chests containing real web projects.',
+    locationName: 'Project Museum',
+    objective: 'Visit the Project Museum and inspect 3 interactive project exhibits.',
+    progress: 0,
+    target: 3,
+    xpReward: 200,
     reward: 'Architect\'s Crown & 200 XP',
+    accepted: false,
     completed: false
   },
   {
     id: 'q4',
-    title: 'Explore the Highlands',
-    targetLocation: 'mountain',
-    locationName: 'Achievement Highlands',
-    objective: 'Reach the highland summit to inspect milestones, services, and engineering workflow.',
-    reward: 'Peak Badge & 150 XP',
-    completed: false
-  },
-  {
-    id: 'q5',
     title: 'Establish Communication',
+    type: 'contact',
     targetLocation: 'tower',
     locationName: 'Communication Tower',
-    objective: 'Reach the Communication Tower to the north and submit a transmission.',
+    objective: 'Reach the Communication Tower to the north and open the terminal.',
+    progress: 0,
+    target: 1,
+    xpReward: 250,
     reward: 'Crystal Transmitter & 250 XP',
+    accepted: false,
     completed: false
   }
 ];
 
 export const COLLECTIBLES = [
-  { id: 'badge-react', name: 'React Orb', icon: 'Atom', category: 'Frontend', desc: 'Mastery of reactive UI components and state.', position: [-16, 1, 10], collected: false },
+  { id: 'badge-react', name: 'React Token', icon: 'Atom', category: 'Frontend', desc: 'Mastery of reactive UI components and hooks.', position: [-16, 1, 10], collected: false },
   { id: 'badge-js', name: 'JavaScript Crystal', icon: 'FileCode', category: 'Language', desc: 'The bedrock tongue of the web universe.', position: [16, 1, -12], collected: false },
   { id: 'badge-node', name: 'Node.js Core', icon: 'Server', category: 'Backend', desc: 'Empowers server-side asynchronous execution.', position: [-38, 1, 30], collected: false },
   { id: 'badge-pg', name: 'Postgres Relic', icon: 'Database', category: 'Database', desc: 'Relational data permanence and query power.', position: [38, 1, 25], collected: false },
-  { id: 'badge-git', name: 'Git Branch Key', icon: 'GitBranch', category: 'Tooling', desc: 'Time-travel and collaboration across dimensions.', position: [0, 1, -45], collected: false },
+  { id: 'badge-git', name: 'Git Branch Key', icon: 'GitBranch', category: 'Tooling', desc: 'Version control and team collaboration.', position: [0, 1, -45], collected: false },
+  { id: 'badge-ts', name: 'Tailwind Shard', icon: 'Sparkles', category: 'Styling', desc: 'Utility-first precision styling at warp speed.', position: [-28, 1, -15], collected: false },
+  { id: 'badge-api', name: 'REST API Seal', icon: 'Globe', category: 'Backend', desc: 'Stateless contract design and clean endpoints.', position: [35, 1, -30], collected: false },
+  { id: 'badge-r3f', name: 'Three.js Prism', icon: 'Box', category: 'Graphics', desc: 'Real-time WebGL2 shaders and 3D worlds.', position: [-42, 1, 36], collected: false },
 ];
 
 export { existingProjects, existingServices };

@@ -8,7 +8,7 @@ import React from 'react';
 import { useGameStore } from '../../store/gameStore';
 import { DEVELOPER_PROFILE } from '../../data/gameData';
 import { MiniMap } from './MiniMap';
-import { Volume2, VolumeX, Menu, BookOpen, Backpack, Sparkles, HelpCircle, Scroll, RotateCcw, Sun, CloudRain, Snowflake, Wind, Zap } from 'lucide-react';
+import { Volume2, VolumeX, Menu, BookOpen, Backpack, Sparkles, HelpCircle, Scroll, RotateCcw, Sun, CloudRain, Snowflake, Wind, Zap, Compass } from 'lucide-react';
 
 export function HUD() {
   const gameState = useGameStore((state) => state.gameState);
@@ -25,6 +25,8 @@ export function HUD() {
   const switchToClassic = useGameStore((state) => state.switchToClassic);
   const respawnPlayer = useGameStore((state) => state.respawnPlayer);
   const livingWorldMeta = useGameStore((state) => state.livingWorldMeta);
+  const discoveredLocations = useGameStore((state) => state.discoveredLocations);
+  const openQuickNav = useGameStore((state) => state.openQuickNav);
 
   // Render HUD only during active gameplay states (not during loading or intro menu)
   if (gameState === 'loading' || gameState === 'menu' || (gameMode !== 'playing' && gameState !== 'playing')) return null;
@@ -74,6 +76,9 @@ export function HUD() {
               <span className="text-[9px] font-mono text-amber-400 font-bold">
                 {totalXP} XP
               </span>
+              <span className="text-[9px] font-mono text-emerald-400 font-bold ml-1">
+                · {discoveredLocations.length}/5 Areas
+              </span>
             </div>
           </div>
         </div>
@@ -82,6 +87,16 @@ export function HUD() {
         <div className="flex flex-col items-end gap-2.5">
           {/* RPG Action Hotbar */}
           <div className="flex items-center gap-1.5 bg-[#1C1917]/90 p-1.5 rounded-2xl border-2 border-[#78350F] shadow-2xl pointer-events-auto">
+            {/* Quick Recruiter Nav Pill */}
+            <button
+              onClick={openQuickNav}
+              className="bg-neutral-800 hover:bg-neutral-700 active:scale-95 text-amber-200 border border-amber-500/40 rounded-xl px-2.5 py-1.5 text-xs font-bold shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+              title="Quick Portfolio Navigation"
+            >
+              <Compass size={13} className="text-orange-400" />
+              <span className="hidden sm:inline">Quick Nav</span>
+            </button>
+
             {/* Classic View Pill */}
             <button
               onClick={switchToClassic}
@@ -253,6 +268,19 @@ export function HUD() {
               <p className="text-[11px] text-neutral-300 leading-snug">
                 {activeQuest.objective}
               </p>
+              {activeQuest.target > 1 && (
+                <div className="mt-1.5 flex items-center gap-2">
+                  <div className="flex-1 h-1.5 rounded-full bg-neutral-800 overflow-hidden">
+                    <div
+                      className="h-full bg-amber-500 transition-all duration-300"
+                      style={{ width: `${Math.min(100, ((activeQuest.progress || 0) / activeQuest.target) * 100)}%` }}
+                    />
+                  </div>
+                  <span className="text-[10px] font-mono text-amber-300 font-bold">
+                    {activeQuest.progress || 0}/{activeQuest.target}
+                  </span>
+                </div>
+              )}
               <div className="mt-2 flex items-center justify-between text-[10px] text-neutral-400 font-medium pt-1.5 border-t border-neutral-800">
                 <span>Target: <span className="text-neutral-200 font-bold">{activeQuest.locationName}</span></span>
                 <span className="text-amber-400 font-bold">{activeQuest.reward}</span>

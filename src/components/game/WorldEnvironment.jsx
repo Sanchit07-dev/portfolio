@@ -21,8 +21,10 @@ import {
   MarketStall,
   Campfire,
   LakePier,
+  AchievementTemple,
 } from './Buildings';
-import { FloatingBadgeItem, WorldBeacon } from './WorldAssets';
+import { FloatingBadgeItem, WorldBeacon, FloatingInteractIndicator } from './WorldAssets';
+import { ProjectExhibits } from './ProjectExhibits';
 import { InstancedGrass } from './InstancedGrass';
 import { InstancedNature } from './InstancedNature';
 import { StylizedWater } from './StylizedWater';
@@ -140,6 +142,8 @@ export function WorldEnvironment() {
         <ProjectCastle position={[55, 0, -52]} />
         <CommunicationTower position={[0, 0, -85]} />
         <Windmill position={[68, 0, 42]} />
+        <AchievementTemple position={[62, 0, 48]} />
+        <ProjectExhibits />
         <VillageWell position={[0, 0, -6]} />
         <MarketStall position={[-10, 0, -7]} rotation={Math.PI / 4} stripeColor="#F97316" />
         <MarketStall position={[10, 0, -7]} rotation={-Math.PI / 4} stripeColor="#0284C7" />
@@ -174,7 +178,7 @@ export function WorldEnvironment() {
           />
         ))}
 
-        {/* ── 8. LOCATION BEACONS (Quest destinations) ── */}
+        {/* ── 8. LOCATION BEACONS & FLOATING INTERACTION PROMPT ── */}
         {WORLD_LOCATIONS.filter((loc) => loc.showBeacon).map((loc) => (
           <WorldBeacon
             key={`beacon-${loc.id}`}
@@ -184,6 +188,7 @@ export function WorldEnvironment() {
             category={loc.category}
           />
         ))}
+        <FloatingInteractIndicator />
 
         {/* ── 9. COLLECTIBLE TECH RELICS ── */}
         {collectibles.map((item) => (

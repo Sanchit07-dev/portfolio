@@ -63,6 +63,7 @@ World elements are declared in `src/data/worldRegistry.js` & `src/data/worldConf
 - **Soft Shadows & Selective Bloom (`GameCanvas.jsx`)**: `PCFSoftShadowMap` shadows and Three.js `EffectComposer` + `UnrealBloomPass` on the High quality preset (cleanly disabled on Low preset).
 - **Rapier Physics (`@react-three/rapier`)**: Capsule rigid-body character controller with Continuous Collision Detection (`ccd={true}`), zero per-frame allocations, and geometric camera collision avoidance.
 - **Living World Engine (`LivingWorldController.jsx`, `WeatherEffects.jsx`)**: Deterministic UTC-synchronized day/night cycle (sun/moon orbit, starry night sky, dawn/dusk/overcast gradients, dynamic fog), seasonal shifts (autumn foliage & falling leaves, winter snow accumulation & frozen water), rain with lake splash rings, occasional lightning storms, and a dev-only `lil-gui` override panel.
+- **Interactive Portfolio & Quests (`ProjectExhibits.jsx`, `DialogueOverlay.jsx`, `QuickNavDrawer.jsx`)**: 5 distinct portfolio districts (Developer Headquarters, Project Museum with 3D interactive exhibit chests, Skills Forge, Achievement Temple, Communication Tower), typing RPG NPC dialogue with choices, 8 collectible developer tokens with burst animations, persistent quests/XP (`localStorage`), and a Recruiter Quick Nav drawer.
 
 ---
 

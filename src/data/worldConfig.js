@@ -266,6 +266,9 @@ export const STATIC_COLLIDERS = [
   // Windmill
   { type: 'circle', x: 68, z: 42, r: 4.2 },
 
+  // Achievement Temple
+  { type: 'circle', x: 62, z: 48, r: 5.2 },
+
   // Campfire rocks
   { type: 'circle', x: -45, z: -50, r: 1.5 },
 ];

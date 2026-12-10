@@ -173,6 +173,13 @@ export const TRIGGER_REGISTRY = [
   },
 ];
 
+// Data-driven project exhibit chest coordinates ("area_project_exhibits")
+export const PROJECT_EXHIBIT_POSITIONS = [
+  [48, 0, -40],
+  [55, 0, -37],
+  [62, 0, -40],
+];
+
 // Repeated prop placements for instancing ("prop_*")
 export const INSTANCED_PROPS_CONFIG = {
   lanterns: [

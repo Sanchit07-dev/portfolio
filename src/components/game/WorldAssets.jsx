@@ -4,9 +4,11 @@
 // Grass: #7BAE79, Dark forest: #426B4A, Sand: #D9C5A1, Stone: #8B8B83, Wood: #936B48
 // ─────────────────────────────────────────────
 
-import React, { useRef, useMemo } from 'react';
+import React, { useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { Text } from '@react-three/drei';
 import * as THREE from 'three';
+import { useGameStore } from '../../store/gameStore';
 
 // Low-poly Pine Tree
 export function LowPolyTree({ position = [0, 0, 0], scale = 1, rotation = 0 }) {
@@ -66,33 +68,77 @@ export function LowPolyRock({ position = [0, 0, 0], scale = [1, 1, 1], rotation 
   );
 }
 
-// Interactive Floating Badge / Relic
-export function FloatingBadgeItem({ item, onCollect }) {
+// Interactive Floating Badge / Developer Token with collection burst animation
+export function FloatingBadgeItem({ item }) {
   const ref = useRef();
-  
+  const collectProgress = useRef(0);
+  const [hidden, setHidden] = useState(item.collected);
+
   useFrame((state, delta) => {
-    if (ref.current) {
-      ref.current.rotation.y += delta * 1.5;
-      ref.current.position.y = item.position[1] + Math.sin(state.clock.elapsedTime * 2.5) * 0.25;
+    if (!ref.current || hidden) return;
+
+    if (item.collected) {
+      collectProgress.current += delta * 2.2;
+      const p = Math.min(1, collectProgress.current);
+      const s = 1 + p * 0.8;
+      ref.current.scale.set(s * (1 - p), s * (1 - p), s * (1 - p));
+      ref.current.rotation.y += delta * 12;
+      ref.current.position.y = item.position[1] + p * 2.4;
+      if (p >= 1) {
+        setHidden(true);
+      }
+      return;
     }
+
+    ref.current.rotation.y += delta * 1.6;
+    ref.current.position.y = item.position[1] + Math.sin(state.clock.elapsedTime * 2.5 + item.position[0]) * 0.25;
   });
 
-  if (item.collected) return null;
+  if (hidden) return null;
 
   return (
     <group ref={ref} position={item.position}>
       {/* Core crystal */}
       <mesh castShadow>
         <octahedronGeometry args={[0.55, 0]} />
-        <meshStandardMaterial color="#F97316" emissive="#EA580C" emissiveIntensity={0.6} roughness={0.2} metalness={0.8} flatShading />
+        <meshStandardMaterial color="#F97316" emissive="#EA580C" emissiveIntensity={1.1} roughness={0.2} metalness={0.8} flatShading />
       </mesh>
       {/* Orbiting ring */}
       <mesh rotation={[Math.PI / 4, 0, 0]}>
         <torusGeometry args={[0.85, 0.05, 6, 16]} />
-        <meshStandardMaterial color="#FDBA74" emissive="#F97316" emissiveIntensity={0.4} flatShading />
+        <meshStandardMaterial color="#FDBA74" emissive="#F97316" emissiveIntensity={0.6} flatShading />
       </mesh>
-      {/* Light aura */}
-      <pointLight color="#F97316" intensity={1.5} distance={5} />
+    </group>
+  );
+}
+
+// Floating 3D [E] Interaction Indicator above the currently nearby POI
+export function FloatingInteractIndicator() {
+  const nearbyInteractable = useGameStore((state) => state.nearbyInteractable);
+  const ref = useRef();
+
+  useFrame((state) => {
+    if (ref.current && nearbyInteractable?.worldPos) {
+      ref.current.position.set(
+        nearbyInteractable.worldPos[0],
+        (nearbyInteractable.worldPos[1] || 0) + 2.85 + Math.sin(state.clock.elapsedTime * 4) * 0.14,
+        nearbyInteractable.worldPos[2]
+      );
+      ref.current.quaternion.copy(state.camera.quaternion);
+    }
+  });
+
+  if (!nearbyInteractable?.worldPos) return null;
+
+  return (
+    <group ref={ref}>
+      <mesh>
+        <planeGeometry args={[1.45, 0.45]} />
+        <meshBasicMaterial color="#1C1917" transparent opacity={0.9} />
+      </mesh>
+      <Text position={[0, 0, 0.02]} fontSize={0.2} color="#FBBF24" anchorX="center" anchorY="middle">
+        [E] Interact
+      </Text>
     </group>
   );
 }

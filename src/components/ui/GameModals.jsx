@@ -51,13 +51,14 @@ export function GameModals() {
           <div className="flex items-center gap-2.5">
             <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" />
             <h2 className="text-base font-black text-amber-100 tracking-wide capitalize">
-              {activeModal === 'house' && 'Developer House — Sanchit\'s Workshop & Bio'}
-              {activeModal === 'house_interior' && 'Developer Desk & Workstation'}
-              {activeModal === 'skills' && 'Skill Training Grounds — Battle-Tested Tech Stacks'}
-              {activeModal === 'castle' && 'Project Castle — Featured Blueprints & Repos'}
-              {activeModal === 'mountain' && 'Highlands Monolith — Offerings & Services'}
-              {activeModal === 'tower' && 'Communication Tower — Transmit Enquiry'}
-              {activeModal === 'inventory' && 'Adventurer Inventory & Relics'}
+              {activeModal === 'house' && 'Developer Headquarters — About Sanchit & Education'}
+              {activeModal === 'house_interior' && 'Developer Headquarters — Workstation'}
+              {activeModal === 'skills' && 'Skills Forge — Languages & Technical Stack'}
+              {activeModal === 'castle' && 'Project Museum — Featured Builds & Repos'}
+              {activeModal === 'project-detail' && (activeProject?.title || 'Project Exhibit')}
+              {activeModal === 'mountain' && 'Achievement Temple — Milestones & Services'}
+              {activeModal === 'tower' && 'Communication Tower — Contact & Socials'}
+              {activeModal === 'inventory' && 'Adventurer Inventory & Developer Tokens'}
               {activeModal === 'quests' && 'Quest Journal & Objectives'}
             </h2>
           </div>
@@ -93,6 +94,7 @@ export function GameModals() {
           {(activeModal === 'house' || activeModal === 'house_interior') && <HouseModalContent />}
           {activeModal === 'skills' && <SkillsModalContent />}
           {activeModal === 'castle' && <CastleModalContent />}
+          {activeModal === 'project-detail' && <ProjectDetailModalContent project={activeProject} />}
           {activeModal === 'mountain' && <MountainModalContent />}
           {activeModal === 'tower' && <TowerModalContent />}
           {activeModal === 'inventory' && <InventoryModalContent inventory={inventory} />}
@@ -446,6 +448,82 @@ function TowerModalContent() {
           </button>
         </form>
       )}
+    </div>
+  );
+}
+
+// 5b. SINGLE PROJECT EXHIBIT MODAL
+function ProjectDetailModalContent({ project }) {
+  const openModal = useGameStore((state) => state.openModal);
+  if (!project) return null;
+
+  return (
+    <div className="space-y-5">
+      <div className="p-5 rounded-2xl bg-[#292524] border border-[#78350F] space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">
+            Project Museum Exhibit
+          </span>
+          <span
+            className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+              project.status === 'completed'
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+            }`}
+          >
+            {project.statusLabel}
+          </span>
+        </div>
+
+        <h3 className="text-xl font-black text-amber-100">{project.title}</h3>
+        <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">{project.description}</p>
+
+        <div className="flex flex-wrap gap-1.5 pt-2">
+          {project.tags?.map((tag) => (
+            <span
+              key={tag}
+              className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-neutral-900 text-amber-300 border border-neutral-700"
+            >
+              {tag}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          {project.githubUrl && (
+            <a
+              href={project.githubUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-amber-300 border border-neutral-700 text-xs font-bold"
+            >
+              <Github size={14} />
+              <span>View on GitHub</span>
+            </a>
+          )}
+          {project.liveUrl && (
+            <a
+              href={project.liveUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold"
+            >
+              <ExternalLink size={14} />
+              <span>Live Demo</span>
+            </a>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => openModal('castle')}
+          className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700 text-xs font-semibold cursor-pointer"
+        >
+          View All Exhibits
+        </button>
+      </div>
     </div>
   );
 }

@@ -12,9 +12,9 @@ import { RigidBody, CapsuleCollider } from '@react-three/rapier';
 import * as THREE from 'three';
 import { usePlayerControls } from '../../hooks/usePlayerControls';
 import { useGameStore } from '../../store/gameStore';
-import { WORLD_LOCATIONS } from '../../data/gameData';
+import { WORLD_LOCATIONS, existingProjects } from '../../data/gameData';
 import { STATIC_COLLIDERS, WORLD_BOUNDS, WORLD_NPCS, PLAYER_PHYSICS, generateVegetationAndRocks } from '../../data/worldConfig';
-import { TRIGGER_REGISTRY } from '../../data/worldRegistry';
+import { TRIGGER_REGISTRY, PROJECT_EXHIBIT_POSITIONS } from '../../data/worldRegistry';
 import { sharedPlayerPos, runtimeWorldRegistry } from '../../physics/runtimeRefs';
 import { soundManager } from '../../utils/soundManager';
 
@@ -118,6 +118,8 @@ export function Player() {
   const isPaused = useGameStore((state) => state.isPaused);
   const activeModal = useGameStore((state) => state.activeModal);
   const activePanel = useGameStore((state) => state.activePanel);
+  const activeDialogue = useGameStore((state) => state.activeDialogue);
+  const quickNavOpen = useGameStore((state) => state.quickNavOpen);
   const teleportTarget = useGameStore((state) => state.teleportTarget);
   const clearTeleportTarget = useGameStore((state) => state.clearTeleportTarget);
   const respawnPlayer = useGameStore((state) => state.respawnPlayer);
@@ -130,7 +132,7 @@ export function Player() {
 
   // Mouse drag camera orbit listener (only active while playing)
   useEffect(() => {
-    const isPlaying = (gameState === 'playing' || gameMode === 'playing') && !isPaused && !activeModal && !activePanel;
+    const isPlaying = (gameState === 'playing' || gameMode === 'playing') && !isPaused && !activeModal && !activePanel && !activeDialogue && !quickNavOpen;
     if (!isPlaying) return undefined;
 
     let isMouseDown = false;
@@ -181,7 +183,7 @@ export function Player() {
       window.removeEventListener('mouseup', onMouseUp);
       window.removeEventListener('wheel', onWheel);
     };
-  }, [gameState, gameMode, isPaused, activeModal, activePanel]);
+  }, [gameState, gameMode, isPaused, activeModal, activePanel, activeDialogue, quickNavOpen]);
 
   useFrame((state, delta) => {
     const rb = rigidBodyRef.current;
@@ -208,7 +210,7 @@ export function Player() {
       return;
     }
 
-    const isPlaying = (gameState === 'playing' || gameMode === 'playing') && !isPaused && !activeModal && !activePanel;
+    const isPlaying = (gameState === 'playing' || gameMode === 'playing') && !isPaused && !activeModal && !activePanel && !activeDialogue && !quickNavOpen;
 
     // ── 3. CINEMATIC CAMERA SWEEP DURING MENU / LOADING ──
     if (!isPlaying) {
@@ -371,24 +373,46 @@ export function Player() {
 
     let foundInteractable = null;
 
-    // Check NPCs
-    for (let i = 0; i < WORLD_NPCS.length; i++) {
-      const npc = WORLD_NPCS[i];
-      const distToNPC = Math.hypot(pos.current.x - npc.position[0], pos.current.z - npc.position[2]);
-      if (distToNPC < 4.2) {
+    // 1. Check In-World Project Exhibits (Project Museum chests)
+    for (let i = 0; i < PROJECT_EXHIBIT_POSITIONS.length && i < existingProjects.length; i++) {
+      const ePos = PROJECT_EXHIBIT_POSITIONS[i];
+      const distToExhibit = Math.hypot(pos.current.x - ePos[0], pos.current.z - ePos[2]);
+      if (distToExhibit < 3.1) {
+        const proj = existingProjects[i];
         foundInteractable = {
-          id: npc.id,
-          locationId: npc.locationId,
-          name: npc.name,
-          type: 'npc',
-          actionText: `Talk with ${npc.name}`,
-          data: npc,
+          id: `exhibit-${proj.id}`,
+          locationId: 'castle',
+          name: proj.title,
+          type: 'exhibit',
+          actionText: `Inspect Exhibit: ${proj.title}`,
+          worldPos: ePos,
+          data: proj,
         };
         break;
       }
     }
 
-    // Check Auto-Registered Trigger Zones ("trigger_*")
+    // 2. Check NPCs
+    if (!foundInteractable) {
+      for (let i = 0; i < WORLD_NPCS.length; i++) {
+        const npc = WORLD_NPCS[i];
+        const distToNPC = Math.hypot(pos.current.x - npc.position[0], pos.current.z - npc.position[2]);
+        if (distToNPC < 4.2) {
+          foundInteractable = {
+            id: npc.id,
+            locationId: npc.locationId,
+            name: npc.name,
+            type: 'npc',
+            actionText: `Talk with ${npc.name}`,
+            worldPos: npc.position,
+            data: npc,
+          };
+          break;
+        }
+      }
+    }
+
+    // 3. Check Auto-Registered Trigger Zones ("trigger_*")
     if (!foundInteractable) {
       const activeTriggers = runtimeWorldRegistry.triggers.length > 0
         ? runtimeWorldRegistry.triggers
@@ -403,6 +427,7 @@ export function Player() {
             name: trg.name,
             type: trg.type,
             actionText: trg.actionText,
+            worldPos: trg.pos,
             data: closestLoc,
           };
           break;
@@ -417,6 +442,7 @@ export function Player() {
         name: closestLoc.name,
         type: 'location',
         actionText: `Inspect ${closestLoc.name}`,
+        worldPos: closestLoc.coordinates,
         data: closestLoc,
       };
     }
